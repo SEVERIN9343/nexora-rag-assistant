@@ -1,1 +1,39 @@
 
+# Variables d'environnement et secrets
+.env
+.env.*
+!.env.example
+secrets/
+credentials/
+*credentials*.json
+*secret*.json
+*.pem
+*.key
+
+# Sauvegardes privées
+backups/
+*.snapshot
+*.zip
+*.bak
+
+# Données locales
+qdrant_storage/
+n8n_data/
+*.sqlite
+*.sqlite3
+
+# Journaux
+logs/
+*.log
+
+# Environnement de développement
+node_modules/
+.vscode/
+.idea/
+__pycache__/
+.venv/
+
+# Fichiers système
+.DS_Store
+Thumbs.db
+~$*
