@@ -1,0 +1,498 @@
+{
+  "name": "NEXORA 03 — INTERFACE DE DISCUSSION",
+  "nodes": [
+    {
+      "parameters": {
+        "public": false,
+        "initialMessages": "Bienvenue sur NEXORA, votre assistant documentaire intelligent.\n\nPosez votre question concernant les procédures et documents internes de l'entreprise.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -416,
+        0
+      ],
+      "id": "f7737220-5c83-4e9b-9dfb-b65a06df9c2c",
+      "name": "When chat message received"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "20d29805-b6b1-4606-bc99-701b04219d86",
+              "name": "question",
+              "value": "={{ $json.chatInput }}",
+              "type": "string"
+            },
+            {
+              "id": "d484f269-57f6-40f3-9b7b-a59a4b9e4e63",
+              "name": "sessionId",
+              "value": "={{ $json.sessionId }}",
+              "type": "string"
+            },
+            {
+              "id": "c98277b2-5767-4200-a582-b49bbc96f793",
+              "name": "email",
+              "value": "u003@example.invalid",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -224,
+        0
+      ],
+      "id": "c06c0c97-42f0-4ba7-95a2-77a4bd6017c5",
+      "name": "Edit Fields4"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "RECONFIGURE_RAG_WORKFLOW_ID",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "question": "={{ $json.question }}",
+            "sessionId": "={{ $('When chat message received').first().json.sessionId }}",
+            "documents_autorises": "={{ $json.documents_autorises }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "question",
+              "displayName": "question",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "sessionId",
+              "displayName": "sessionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "documents_autorises",
+              "displayName": "documents_autorises",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "array",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": true,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1152,
+        16
+      ],
+      "id": "36ff7bd7-7e76-43e1-99ba-c1fa66aa5d7f",
+      "name": "Call 'NEXORA - 02 - MOTEUR RAG'"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6d6a60ca-c130-46fc-9548-51808d21041a",
+              "name": "text",
+              "value": "={{ $json.reponse }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1344,
+        -16
+      ],
+      "id": "3c41125f-fb9a-49f6-96f5-451c5213bea4",
+      "name": "Edit Fields",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "RECONFIGURE_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "UTILISATEURS",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "email",
+              "lookupValue": "={{ $json.email }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -48,
+        0
+      ],
+      "id": "8c3aeb6e-8546-45ad-b924-2e4eecb05fbb",
+      "name": "Rechercher utilisateur",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "f29db24c-b5b0-45c6-88a0-8359926fd4f3",
+              "leftValue": "={{ $json.statut }}",
+              "rightValue": "ACTIF",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        144,
+        0
+      ],
+      "id": "bb92a0c9-c50b-4f1e-b51c-555874fc904f",
+      "name": "Vérifier utilisateur actiff"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "eb18c183-4913-4df6-a915-62765751e475",
+              "leftValue": "={{ $json.autorisation }}",
+              "rightValue": "LECTURE",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        512,
+        -128
+      ],
+      "id": "eb62cd7d-8703-4c1a-9819-802e503c7122",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "RECONFIGURE_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "DOCUMENT",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "document_id",
+              "lookupValue": "={{ $json.document_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        624,
+        32
+      ],
+      "id": "8ea620d6-69c2-4716-b3a8-9ab847ee2881",
+      "name": "Rechercher documents"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ======================================================\n// NEXORA — CONTRÔLE DES ACCÈS DOCUMENTAIRES\n// Croisement UTILISATEURS / AUTORISATIONS / DOCUMENTS\n// Refus par défaut : aucun accès sans autorisation\n// ======================================================\n\n// 1. Récupérer les données des nœuds précédents\nconst utilisateurs = $(\"Rechercher utilisateur\").all()\n  .map(item => item.json);\n\nconst autorisations = $(\"GS_AUTORISATIONS\").all()\n  .map(item => item.json);\n\nconst documents = $(\"Rechercher documents\").all()\n  .map(item => item.json);\n\nconst demande = $(\"Edit Fields4\").first().json;\n\n// 2. Normalisation des valeurs\nconst normaliser = (valeur) =>\n  String(valeur ?? \"\").trim().toUpperCase();\n\n// 3. Identifier le salarié\nconst utilisateur = utilisateurs[0];\n\nif (!utilisateur || !utilisateur.user_id) {\n  return [{\n    json: {\n      acces_autorise: false,\n      motif: \"UTILISATEUR_INTROUVABLE\",\n      documents_autorises: []\n    }\n  }];\n}\n\nconst userId = String(utilisateur.user_id).trim();\nconst question = String(demande.question ?? \"\").trim();\n\n// 4. Vérifier que le salarié est actif\nif (normaliser(utilisateur.statut) !== \"ACTIF\") {\n  return [{\n    json: {\n      user_id: userId,\n      question,\n      acces_autorise: false,\n      motif: \"UTILISATEUR_INACTIF\",\n      documents_autorises: []\n    }\n  }];\n}\n\n// 5. Récupérer les autorisations nominatives de lecture\nconst idsAutorises = new Set(\n  autorisations\n    .filter(a =>\n      String(a.user_id ?? \"\").trim() === userId &&\n      normaliser(a.autorisation) === \"LECTURE\"\n    )\n    .map(a => String(a.document_id ?? \"\").trim())\n    .filter(Boolean)\n);\n\n// 6. Croiser avec les documents actifs du catalogue\nconst documentsAutorises = documents\n  .filter(doc =>\n    normaliser(doc.statut) === \"ACTIF\" &&\n    idsAutorises.has(String(doc.document_id ?? \"\").trim())\n  )\n  .map(doc => ({\n    document_id: String(doc.document_id).trim(),\n    fichier: doc.fichier ?? \"\",\n    service: doc.service ?? \"\",\n    niveau_acces: doc.niveau_acces ?? \"\"\n  }));\n\n// 7. Supprimer les éventuels doublons\nconst documentsUniques = [\n  ...new Map(\n    documentsAutorises.map(doc => [doc.document_id, doc])\n  ).values()\n];\n\n// 8. Décision finale\nconst accesAutorise = documentsUniques.length > 0;\n\nreturn [{\n  json: {\n    user_id: userId,\n    question,\n    service_utilisateur: utilisateur.service ?? \"\",\n    acces_autorise: accesAutorise,\n    motif: accesAutorise\n      ? \"ACCES_VALIDE\"\n      : \"AUCUN_DOCUMENT_AUTORISE\",\n    documents_autorises: documentsUniques.map(\n      doc => doc.document_id\n    ),\n    documents_details: documentsUniques,\n    nombre_documents_autorises: documentsUniques.length\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        752,
+        -96
+      ],
+      "id": "e1697fdb-4235-4c18-b4be-7cb508cd5264",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "af0c8051-d649-4cfb-9ace-02bb7ddb7fc9",
+              "leftValue": "={{ $json.acces_autorise }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        944,
+        32
+      ],
+      "id": "0178ef3f-f821-4c69-85f8-e64d02732e4a",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "RECONFIGURE_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "AUTORISATIONS_TEST",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "user_id",
+              "lookupValue": "={{ $json.user_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        320,
+        -128
+      ],
+      "id": "bff683f5-fa52-47b0-ba28-588b8e6f3477",
+      "name": "GS_AUTORISATIONS"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3b5eee07-a4ee-45cb-91f9-f5fb293636a6",
+              "name": "output",
+              "value": "Accès refusé. Vous ne disposez pas des autorisations nécessaires pour accéder à NEXORA. Veuillez contacter votre administrateur.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        368,
+        112
+      ],
+      "id": "9eae7134-7c7a-40ca-bb1b-0d059f959bad",
+      "name": "ACCES REFUSE"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields4": {
+      "main": [
+        [
+          {
+            "node": "Rechercher utilisateur",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'NEXORA - 02 - MOTEUR RAG'": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rechercher utilisateur": {
+      "main": [
+        [
+          {
+            "node": "Vérifier utilisateur actiff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vérifier utilisateur actiff": {
+      "main": [
+        [
+          {
+            "node": "GS_AUTORISATIONS",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "ACCES REFUSE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Rechercher documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rechercher documents": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Call 'NEXORA - 02 - MOTEUR RAG'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GS_AUTORISATIONS": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
