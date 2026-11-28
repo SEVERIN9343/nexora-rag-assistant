@@ -1,0 +1,585 @@
+{
+  "name": "NEXORA - 01 - INDEXATION RAG GOOGLE DRIVE",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -2752,
+        0
+      ],
+      "id": "9c8f1f1e-f417-4d71-b375-49e69da6dc06",
+      "name": "When clicking ‘Execute workflow’",
+      "notes": "Quelle est la procédure pour demander une journée de télétravail chez NEXORA ?"
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "searchMethod": "query",
+        "queryString": "=mimeType = 'application/pdf' and trashed = false and name contains 'NX-'",
+        "returnAll": true,
+        "filter": {
+          "driveId": {
+            "__rl": true,
+            "value": "My Drive",
+            "mode": "list",
+            "cachedResultName": "My Drive",
+            "cachedResultUrl": "https://drive.google.com/drive/my-drive"
+          }
+        },
+        "options": {
+          "fields": [
+            "*"
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -2560,
+        -128
+      ],
+      "id": "0d6f1edf-0e3e-4f84-b59c-ef4ae1a5b804",
+      "name": "Search files and folders"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -2400,
+        0
+      ],
+      "id": "e9bf5c65-d037-4953-b735-1fc6d047ae9f",
+      "name": "Download file"
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "nexora_knowledge_v2",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        -1136,
+        -128
+      ],
+      "id": "9d9c187c-b87d-4225-917b-9c34bb2ba955",
+      "name": "Qdrant Vector Store"
+    },
+    {
+      "parameters": {
+        "options": {
+          "dimensions": 1536
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        -1168,
+        48
+      ],
+      "id": "ee4ffc5b-bcbd-4193-a780-994171626eca",
+      "name": "Embeddings OpenAI"
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "binaryMode": "specificField",
+        "loader": "pdfLoader",
+        "textSplittingMode": "custom",
+        "options": {
+          "splitPages": "={{ true }}",
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "document_id",
+                "value": "={{ $json.document_id }}"
+              },
+              {
+                "name": "service",
+                "value": "={{ $json.service }}"
+              },
+              {
+                "name": "filename",
+                "value": "={{ $json.fichier }}"
+              },
+              {
+                "name": "niveau_acces",
+                "value": "={{ $json.niveau_acces }}"
+              },
+              {
+                "name": "google_drive_id",
+                "value": "={{ $json.google_drive_id }}"
+              },
+              {
+                "name": "source",
+                "value": "Google Drive"
+              }
+            ]
+          }
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        -1024,
+        0
+      ],
+      "id": "a7f04b90-1dbc-454b-9a4d-945edd4b314d",
+      "name": "Default Data Loader"
+    },
+    {
+      "parameters": {
+        "chunkOverlap": 200,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        -1024,
+        144
+      ],
+      "id": "9f732c2d-d790-4cd6-8749-50a706cf2c15",
+      "name": "Recursive Character Text Splitter"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "RECONFIGURE_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "DOCUMENT",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "document_id",
+              "lookupValue": "={{ $binary.data.fileName.replace(/\\.pdf$/i, '') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -2240,
+        -144
+      ],
+      "id": "c015194f-d61c-4c21-932b-11a25b81cf84",
+      "name": "RECUPERATION DE DONNER DRIVE"
+    },
+    {
+      "parameters": {
+        "jsCode": "const documents = $input.all();\nconst fichiers = $('Download file').all();\n\nreturn documents.map((item) => {\n  const fichier = fichiers.find(\n    (f) => f.json.name === item.json.fichier\n  );\n\n  if (!fichier?.binary?.data) {\n    throw new Error(\n      `PDF introuvable pour ${item.json.fichier}`\n    );\n  }\n\n  if (item.json.statut !== 'ACTIF') {\n    throw new Error(\n      `Document inactif : ${item.json.document_id}`\n    );\n  }\n\n  return {\n    json: {\n      ...item.json,\n      google_drive_id: fichier.json.id,\n      source: 'Google Drive'\n    },\n    binary: fichier.binary\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2096,
+        16
+      ],
+      "id": "d90f3af5-ebb0-4772-9bd2-52fccceb5073",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "RECONFIGURE_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "INDEXATION",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": []
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -1904,
+        16
+      ],
+      "id": "b539612e-23ec-4ff9-996a-ff7794a5b84f",
+      "name": "VERIFICATION INDEXATION",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// NEXORA 01 — CONTROLE ANTI-DOUBLONS\n\nconst documents = $('Code in JavaScript').all();\nconst fichiersDrive = $('Search files and folders').all();\nconst historique = $('VERIFICATION INDEXATION').all();\n\n// Normalisation des valeurs\nconst normaliser = (valeur) =>\n  String(valeur ?? '').trim();\n\n// Normalisation des signatures\nconst normaliserSignature = (valeur) => {\n  try {\n    const data = typeof valeur === 'string'\n      ? JSON.parse(valeur)\n      : valeur;\n\n    return JSON.stringify({\n      document_id: normaliser(data.document_id),\n      fichier: normaliser(data.fichier),\n      service: normaliser(data.service),\n      niveau_acces: normaliser(data.niveau_acces),\n      statut: normaliser(data.statut)\n    });\n\n  } catch {\n    return '';\n  }\n};\n\n// Registre des documents déjà indexés\nconst registre = new Map(\n  historique\n    .filter(item => normaliser(item.json.google_drive_id))\n    .map(item => [\n      normaliser(item.json.google_drive_id),\n      item.json\n    ])\n);\n\n// Métadonnées Google Drive\nconst drive = new Map(\n  fichiersDrive.map(item => [\n    normaliser(item.json.id),\n    item.json\n  ])\n);\n\nconst resultats = [];\nconst identifiants = new Set();\n\nfor (const item of documents) {\n\n  const doc = item.json;\n  const driveId = normaliser(doc.google_drive_id);\n  const fichier = drive.get(driveId);\n\n  if (!driveId || !fichier?.md5Checksum) {\n    throw new Error(\n      `Empreinte MD5 introuvable : ${doc.document_id}`\n    );\n  }\n\n  if (!item.binary?.data) {\n    throw new Error(\n      `PDF introuvable : ${doc.document_id}`\n    );\n  }\n\n  if (identifiants.has(driveId)) {\n    throw new Error(\n      `Document en double : ${doc.document_id}`\n    );\n  }\n\n  identifiants.add(driveId);\n\n  const md5 = normaliser(\n    fichier.md5Checksum\n  ).toLowerCase();\n\n  const signature = normaliserSignature(doc);\n\n  const ancien = registre.get(driveId);\n\n  const inchange = Boolean(\n    ancien &&\n    normaliser(ancien.md5_checksum).toLowerCase() === md5 &&\n    normaliserSignature(ancien.metadata_signature) === signature &&\n    normaliser(ancien.statut_indexation).toUpperCase() === 'INDEXE'\n  );\n\n  const action = inchange\n    ? 'IGNORER'\n    : ancien\n      ? 'ACTUALISER'\n      : 'INDEXER';\n\n  resultats.push({\n    json: {\n      ...doc,\n      md5_checksum: md5,\n      metadata_signature: signature,\n      action_indexation: action,\n      indexation_necessaire: !inchange\n    },\n    binary: item.binary\n  });\n}\n\nreturn resultats;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1776,
+        -144
+      ],
+      "id": "28e37bf9-362c-4876-895c-d1da7eb88359",
+      "name": "CONTROLE ANTI-DOUBLONS",
+      "alwaysOutputData": false,
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "4640e6e4-8565-4bb2-8232-8100cfa3d540",
+              "leftValue": "={{ $json.indexation_necessaire }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1648,
+        0
+      ],
+      "id": "84cceb60-7df0-46c8-a830-1680f258ab81",
+      "name": "INDEXATION NECESSAIRE"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "RECONFIGURE_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "INDEXATION",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "google_drive_id": "={{ $json.metadata.google_drive_id }}",
+            "document_id": "={{ $json.metadata.document_id }}",
+            "date_indexation": "={{ $now.toISO() }}",
+            "metadata_signature": "={{ $('CONTROLE ANTI-DOUBLONS').item.json.metadata_signature }}",
+            "md5_checksum": "={{ $('CONTROLE ANTI-DOUBLONS').item.json.md5_checksum }}",
+            "nombre_fragments": "={{ $('Qdrant Vector Store').all(0, $runIndex).length }}",
+            "statut_indexation": "={{ \"INDEXE\" }}"
+          },
+          "matchingColumns": [
+            "google_drive_id"
+          ],
+          "schema": [
+            {
+              "id": "document_id",
+              "displayName": "document_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "google_drive_id",
+              "displayName": "google_drive_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "md5_checksum",
+              "displayName": "md5_checksum",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "metadata_signature",
+              "displayName": "metadata_signature",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "date_indexation",
+              "displayName": "date_indexation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "nombre_fragments",
+              "displayName": "nombre_fragments",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "statut_indexation",
+              "displayName": "statut_indexation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -592,
+        112
+      ],
+      "id": "54fb3ea9-1e72-4ece-9663-735ae1a2dec8",
+      "name": "ENREGISTREMENT INDEXATION",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -1392,
+        -144
+      ],
+      "id": "e6962ea7-d520-46a2-b433-6e48a2af0c82",
+      "name": "Loop Over Items"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Search files and folders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search files and folders": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "RECUPERATION DE DONNER DRIVE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Qdrant Vector Store",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recursive Character Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Default Data Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RECUPERATION DE DONNER DRIVE": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "VERIFICATION INDEXATION",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VERIFICATION INDEXATION": {
+      "main": [
+        [
+          {
+            "node": "CONTROLE ANTI-DOUBLONS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CONTROLE ANTI-DOUBLONS": {
+      "main": [
+        [
+          {
+            "node": "INDEXATION NECESSAIRE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "INDEXATION NECESSAIRE": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Vector Store": {
+      "main": [
+        [
+          {
+            "node": "ENREGISTREMENT INDEXATION",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Qdrant Vector Store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ENREGISTREMENT INDEXATION": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
