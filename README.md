@@ -113,7 +113,7 @@ flowchart TD
 
 ## Workflow 01 — Indexation documentaire
 
-![Workflow Indexation](assets/screenshots/01-indexation-rag.png)
+![Workflow Indexation](./assets/screenshots/01-indexation-rag.JPG)
 
 Ce workflow assure l'alimentation de la base vectorielle.
 
@@ -137,7 +137,7 @@ inchangés lors des exécutions successives.
 
 ## Workflow 02 — Moteur RAG
 
-![Workflow RAG](assets/screenshots/02-moteur-rag.png)
+![Workflow RAG](./assets/screenshots/02-moteur-rag.JPG)
 
 Le moteur RAG assure la recherche documentaire et la
 génération des réponses.
@@ -161,7 +161,7 @@ présentes dans les documents.
 
 ## Workflow 03 — Interface de discussion
 
-![Workflow Interface](assets/screenshots/03-interface-discussion.png)
+![Workflow Interface](./assets/screenshots/03-interface-discussion.JPG)
 
 Ce workflow constitue le point d'entrée de l'assistant.
 
